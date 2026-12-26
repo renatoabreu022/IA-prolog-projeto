@@ -209,7 +209,7 @@ medicao(23, date(2026,11,1), 10, 76, pos_prandial, 245, 8.9).
 %% 5. CLASSIFICAÇÃO GLICÉMICA
 %% ===========================================================
 % classificacao(IdCg, Classificacao, Tipo, GlicInf, GlicSup)
-% Intervalos semiabertos [Inf, Sup). Confirmar limiares no SNS 24.
+% Intervalos semiabertos [Inf, Sup[. 
 
 % Jejum
 classificacao(1, hipoglicemia, jejum,   0,   70).

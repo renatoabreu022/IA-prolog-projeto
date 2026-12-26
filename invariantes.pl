@@ -123,7 +123,7 @@ solucoes(X, (clause(excecao(utente(X,_,_,_,_,_,_,_)), _),nonvar(X),X == Id ), S2
     ((number(I),number(S)) -> S > I ; true)).
 
 % Invariante que não aceita o cruzamento de intervalos
-+classificacao(_,_,Tipo,Inf,Sup) :: (solucoes(ID2,(classificacao(ID2,_,Tipo,Inf2,Sup2),number(Inf),number(Sup2),number(Inf2),number(Sup), Inf < Sup2, Inf2 < Sup),S),comprimento(S,0)).
++classificacao(ID,_,Tipo,Inf,Sup) :: (solucoes(ID2,(classificacao(ID2,_,Tipo,Inf2,Sup2),number(Inf),number(Sup2),number(Inf2),number(Sup), Inf < Sup2, Inf2 < Sup, ID2 \= ID),S),comprimento(S,0)).
 
 % Invariantes de Inserção para Medições
 %mediçao(IdMed, Data, IdUt, Idade, Tipo, Glicemia, HbA1c)
@@ -244,17 +244,19 @@ data_nasc_utente(IdUt, DataNasc) :-
         )
     )).
 
-% Manter a tabela completa (evita deixar um buraco contíguo simples)
-% Se existirem outras regras numéricas do mesmo Tipo, exige que o intervalo removido encoste noutro intervalo existente (evitando apagar uma faixa do meio).
+% Manter a tabela completa (evita deixar um buraco no meio)
+% Se existirem outras regras numéricas do mesmo Tipo, só permite remover
+% se a faixa não estiver "ensanduichada" entre duas regras existentes.
 -classificacao(IdCg, _, Tipo, Inf, Sup) ::
     ( \+ (number(Inf), number(Sup)) ->
         true
     ;
         solucoes(I, (classificacao(Id, _, Tipo, I, _), Id \== IdCg, number(I)), Infs),
         solucoes(S, (classificacao(Id, _, Tipo, _, S), Id \== IdCg, number(S)), Sups),
-        ( (Infs == [], Sups == []) -> true
-        ; member(Inf, Sups)
-        ; member(Sup, Infs)
+        ( (Infs == [], Sups == []) ->
+            true
+        ;
+            nao((member(Inf, Sups), member(Sup, Infs)))
         )
     ).
 
@@ -272,12 +274,13 @@ lista_tem_interdito(Campos) :-
     member(X, Campos),
     valor_interdito(X).
 
-% Substituição segura de um registo incerto pelo facto completo:
+% Substituição segura de um registo incerto pelo facto completo (com rollback real):
 substituir_incerto(FactoAnt, ExcsAnt, NovoFacto) :-
     retractall(FactoAnt),
     maplist(retractall, ExcsAnt),
     ( evolucao(NovoFacto) ->
-        true;
+        true
+    ;
         assertz(FactoAnt),
         maplist(assertz, ExcsAnt),
         fail
@@ -285,7 +288,8 @@ substituir_incerto(FactoAnt, ExcsAnt, NovoFacto) :-
 
 substituir_utente_incerto(IdUt, NovoFacto) :-
     NovoFacto = utente(IdUt, _, _, _, _, _, _, _),
-    utente(IdUt, N, D, S, C, P, A, H),
+    Antigo = utente(IdUt, N, D, S, C, P, A, H),
+    Antigo,
     Campos = [IdUt, N, D, S, C, P, A, H],
     lista_tem_incerto(Campos),
     \+ lista_tem_interdito(Campos),
@@ -294,11 +298,12 @@ substituir_utente_incerto(IdUt, NovoFacto) :-
         clause(excecao(utente(IdUt, N2, D2, S2, C2, P2, A2, H2)), _),
         Excs
     ),
-    substituir_incerto(utente(IdUt, _, _, _, _, _, _, _), Excs, NovoFacto).
+    substituir_incerto(Antigo, Excs, NovoFacto).
 
 substituir_medicao_incerto(IdMed, NovoFacto) :-
     NovoFacto = medicao(IdMed, _, _, _, _, _, _),
-    medicao(IdMed, D, U, I, T, G, H),
+    Antiga = medicao(IdMed, D, U, I, T, G, H),
+    Antiga,
     Campos = [IdMed, D, U, I, T, G, H],
     lista_tem_incerto(Campos),
     \+ lista_tem_interdito(Campos),
@@ -307,4 +312,4 @@ substituir_medicao_incerto(IdMed, NovoFacto) :-
         clause(excecao(medicao(IdMed, D2, U2, I2, T2, G2, H2)), _),
         Excs
     ),
-    substituir_incerto(medicao(IdMed, _, _, _, _, _, _), Excs, NovoFacto).
+    substituir_incerto(Antiga, Excs, NovoFacto).
