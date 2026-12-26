@@ -227,12 +227,12 @@ data_nasc_utente(IdUt, DataNasc) :-
 % Só remove uma medição caso nenhum dos seus atributos seja interdito
 -medicao(IDM,D,ID,I,T,GLI,HEMO) :: (nao(nulo(IDM)),nao(nulo(D)),nao(nulo(ID)),nao(nulo(I)),nao(nulo(T)),nao(nulo(GLI)),nao(nulo(HEMO))).
 
+% 
 
 % Não deixar medições sem classificação possível
-% Reutiliza a lógica base de classificacao/5 e só bloqueia se não sobrar
-% outra regra do mesmo tipo a cobrir aquela glicemia.
 -classificacao(IdCg, _, Tipo, Inf, Sup) ::
-
+    nao((
+        number(Inf), number(Sup),
         medicao(_, _, _, _, Tipo, Glic, _),
         number(Glic),
         Glic >= Inf, Glic < Sup,
@@ -244,12 +244,12 @@ data_nasc_utente(IdUt, DataNasc) :-
         )
     )).
 
-% 3.2 Manter a tabela completa (evita deixar um buraco contíguo simples)
-% Se existirem outras regras numéricas do mesmo Tipo, exige que o intervalo
-% removido encoste noutro intervalo existente (evitando apagar uma faixa do meio).
--cificacao(IdCg, _, Tipo, Inf, Sup) ::
+% Manter a tabela completa (evita deixar um buraco contíguo simples)
+% Se existirem outras regras numéricas do mesmo Tipo, exige que o intervalo removido encoste noutro intervalo existente (evitando apagar uma faixa do meio).
+-classificacao(IdCg, _, Tipo, Inf, Sup) ::
     ( \+ (number(Inf), number(Sup)) ->
- removido encoste noutro intervalo existente (evitando apagar uma faixa do meio).    ;
+        true
+    ;
         solucoes(I, (classificacao(Id, _, Tipo, I, _), Id \== IdCg, number(I)), Infs),
         solucoes(S, (classificacao(Id, _, Tipo, _, S), Id \== IdCg, number(S)), Sups),
         ( (Infs == [], Sups == []) -> true
@@ -258,21 +258,23 @@ data_nasc_utente(IdUt, DataNasc) :-
         )
     ).
 
-%% ===========================================================
-%% 4. 
+% Não apagar a proteção do nulo interdito (nulo/1)
+-nulo(_) :: fail.
+
 % Auxiliares reutilizáveis para nulos incertos ('&') e interditos ('@')
 lista_tem_incerto(Campos) :-
     member(X, Campos),
-  lor_incerto(X).
+    valor_incerto(X).
 
 lista_tem_interdito(Campos) :-
     member(X, Campos),
     valor_interdito(X).
 
 % Substituição segura de um registo incerto pelo facto completo:
-% 1) confirma que há marcador '&' e não há '@' / nulo/1;
-% 2) guarda o estado anterior para repor se evolucao/1 falhar;
-% 3) remove o registo e as respetivas excecao/1 antes de evoluir    ( evolucao(NovoFacto) ->
+substituir_incerto(FactoAnt, ExcsAnt, NovoFacto) :-
+    retractall(FactoAnt),
+    maplist(retractall, ExcsAnt),
+    ( evolucao(NovoFacto) ->
         true
     ;
         assertz(FactoAnt),
