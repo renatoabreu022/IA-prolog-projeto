@@ -211,7 +211,7 @@ data_nasc_utente(IdUt, DataNasc) :-
 % Invariantes de Remoção para Utentes
 
 % Só remove o utente se não houver medições a ele associadas (não deixar medições "orfãs")
--utente(ID,_,_,_,_,_,_,_) :: (solucoes(IDM,medicao(IDM,_,ID,_,_,_,_),S1),comprimento(S1,0);solucoes(IDM,excecao(medicao(IDM,_,ID,_,_,_,_)),S1),comprimento(S1,0)).
+-utente(ID,_,_,_,_,_,_,_) :: (solucoes(IDM,medicao(IDM,_,ID,_,_,_,_),S1),comprimento(S1,0),solucoes(IDM,excecao(medicao(IDM,_,ID,_,_,_,_)),S2),comprimento(S1,0),comprimento(S2,0)).
 
 % Só remove um utente caso nenhum dos seus campos seja interdito
 -utente(ID,N,D,S,C,P,A,H) :: (nao(nulo(ID)),nao(nulo(N)),nao(nulo(D)),nao(nulo(S)),nao(nulo(C)),nao(nulo(P)),nao(nulo(A)),nao(nulo(H))).
