@@ -1,0 +1,1 @@
+:- consult('base.pl').
