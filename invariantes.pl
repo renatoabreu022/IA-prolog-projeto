@@ -103,8 +103,8 @@ solucoes(X, (clause(excecao(utente(X,_,_,_,_,_,_,_)), _),nonvar(X),X == Id ), S2
 % classificacao(IdCg, Classificacao, Tipo, GlicInf, GlicSup)
 
 % Invariante que não aceita a inserção de classificações com o mesmo Id
-+classificacao(IdCg,_,_,_,_) :: ((solucoes(IdCg, classificacao(IdCg,_,_,_,_), S1), comprimento(S1,1),
-    solucoes(X, (clause(excecao(classificacao(X,_,_,_,_)), _),nonvar(X),X == IdCg), S2), comprimento(S2,0)).)
++classificacao(IdCg,_,_,_,_) :: (solucoes(IdCg, classificacao(IdCg,_,_,_,_), S1), comprimento(S1,1),
+    solucoes(X, (clause(excecao(classificacao(X,_,_,_,_)), _),nonvar(X),X == IdCg), S2), comprimento(S2,0)).
 
 % Invariante que não aceita a inserção de valores GlicInf superior a GlicSup
     % Predicados auxiliares
