@@ -39,8 +39,8 @@ solucoes(X, (clause(excecao(utente(X,_,_,_,_,_,_,_)), _),nonvar(X),X == Id ), S2
 % o member(Elemento, Lista) serve para verificar se o Elemento está na Lista.
 % atom(S) garante que S é um átomo (texto, não número) antes de 
 % o sub_atom verificar se começa por '&' (incerto) ou '@' (interdito); sem isto, um número daria erro.
-+utente(_,_,_,S,_,_,_,_) :: (member(S, ['f','m','o'])); 
-(atom(S), (sub_atom(S, 0, 1, _, '&') ; sub_atom(S, 0, 1, _, '@'))).
++utente(_,_,_,S,_,_,_,_) :: (member(S, ['f','m','o'])
+    ;(atom(S), (sub_atom(S, 0, 1, _, '&') ; sub_atom(S, 0, 1, _, '@')))).
 
 % Invariante que não aceita a inserção de utentes com valores incoerentes para data de nascimento.
 % acessa a data de hoje com get_time e não permite datas impossíveis nem futuras.
@@ -92,8 +92,8 @@ solucoes(X, (clause(excecao(utente(X,_,_,_,_,_,_,_)), _),nonvar(X),X == Id ), S2
     utente_anterior_interdito(Id) :-
         solucoes(utente(Id, N, D, S, C, P, A, H),
         utente(Id, N, D, S, C, P, A, H), L),
-        comprimento(L,N),
-        N > 1,
+        comprimento(L,Total),
+        Total > 1,
         member(utente(Id, N, D, S, C, P, A, H), L),
         campo_interdito(N, D, S, C, P, A, H), !.
 
@@ -112,12 +112,12 @@ solucoes(X, (clause(excecao(utente(X,_,_,_,_,_,_,_)), _),nonvar(X),X == Id ), S2
         clause(excecao(classificacao(_,_,_,_,_)), Corpo),
         Corpo = classificacao(_,_,_,X,_),
         X == M.
-    
+
     sup_registado(M) :-
         clause(excecao(classificacao(_,_,_,_,_)), Corpo),
         Corpo = classificacao(_,_,_,_,X),
         X == M.
-    
+        
 +classificacao(_,_,_,I,S) :: ((number(I);inf_registado(I)),
     (number(S);sup_registado(S)),
     ((number(I),number(S)) -> S > I ; true)).
@@ -227,7 +227,7 @@ data_nasc_utente(IdUt, DataNasc) :-
 % Só remove uma medição caso nenhum dos seus atributos seja interdito
 -medicao(IDM,D,ID,I,T,GLI,HEMO) :: (nao(nulo(IDM)),nao(nulo(D)),nao(nulo(ID)),nao(nulo(I)),nao(nulo(T)),nao(nulo(GLI)),nao(nulo(HEMO))).
 
-% 
+% Invariantes de Remoção para Classificação Glicémica
 
 % Não deixar medições sem classificação possível
 -classificacao(IdCg, _, Tipo, Inf, Sup) ::
@@ -258,6 +258,8 @@ data_nasc_utente(IdUt, DataNasc) :-
         )
     ).
 
+% Invariantes de Remoção para Conhecimento Imperfeito
+
 % Não apagar a proteção do nulo interdito (nulo/1)
 -nulo(_) :: fail.
 
@@ -275,8 +277,7 @@ substituir_incerto(FactoAnt, ExcsAnt, NovoFacto) :-
     retractall(FactoAnt),
     maplist(retractall, ExcsAnt),
     ( evolucao(NovoFacto) ->
-        true
-    ;
+        true;
         assertz(FactoAnt),
         maplist(assertz, ExcsAnt),
         fail
