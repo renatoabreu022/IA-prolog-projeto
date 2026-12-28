@@ -65,12 +65,12 @@ excecao(medicao(Id,D,U,I,T,_,H)) :-
 
 % Utente 5 (eva): altura entre 1.60 e 1.65 m
 excecao(utente(5, eva, date(1995,7,7), f, 912000005, 70, A, nao)) :-
-    A >= 1.60, A =< 1.65.
+    number(A), A >= 1.60, A =< 1.65.
 
 % Medição 13 (utente 5): glicemia em jejum entre 95 e 105
 % (atravessa a fronteira normal/pré-diabetes nos 100)
 excecao(medicao(13, date(2026,10,20), 5, 31, jejum, G, 5.4)) :-
-    G >= 95, G =< 105.
+    number(G), G >= 95, G =< 105.
 
 %% --- 2.3 INTERDITO (@): valor desconhecido e que não pode vir
 %%        a ser conhecido (o utente recusa fornecê-lo) --------
@@ -118,7 +118,7 @@ excecao(medicao(Id,D,U,I,T,_,H)) :-
 %% IMPRECISO (intervalo) - Medição 27 (utente 13): glicemia entre
 %% 118 e 130 (atravessa o limiar de diabetes em jejum, 126)
 excecao(medicao(27, date(2026,10,25), 13, 34, jejum, G, 6.2)) :-
-    G >= 118, G =< 130.
+    number(G), G >= 118, G =< 130.
 
 %% IMPRECISO (conjunto discreto) - Medição 28 (utente 14):
 %% glicemia pós-prandial é 195 ou 205 (atravessa o limiar dos 200)
@@ -227,7 +227,7 @@ classificacao(8, diabetes,     pos_prandial, 200, 600).
 
 % IMPRECISO: o limite superior da hipoglicemia está entre 54 e 70
 excecao(classificacao(9, hipoglicemia, aleatoria, 0, S)) :-
-    S >= 54, S =< 70.
+    number(S), S >= 54, S =< 70.
 
 % INCERTO (&): existe um limite inferior para diabetes, mas não se sabe qual
 classificacao(10, diabetes, aleatoria, '&i10', 600).
@@ -260,40 +260,159 @@ demo(Q, desconhecido) :- nao(Q), nao(-Q).
 -classificacao(I,C,T,Inf,Sup) :-
     nao(classificacao(I,C,T,Inf,Sup)),
     nao(excecao(classificacao(I,C,T,Inf,Sup))).
+ 
+data_valida(date(Y,M,D)) :-
+        integer(Y), integer(M), integer(D), Y >= 1900,
+        date_time_stamp(date(Y,M,D,0,0,0,0,-,-), S),
+        stamp_date_time(S, date(Y,M,D,_,_,_,_,_,_), 'UTC'),
+        get_time(Hoje), S =< Hoje.
+
+peso_registado(M) :-
+    clause(excecao(utente(_,_,_,_,_,_,_,_)), Corpo),
+    Corpo = utente(_,_,_,_,_,X,_,_),
+    X == M.
+
+altura_registada(M) :-
+    clause(excecao(utente(_,_,_,_,_,_,_,_)), Corpo),
+    Corpo = utente(_,_,_,_,_,_,X,_),
+    X == M.
+
+contacto_registado(M) :- 
+    clause(excecao(utente(_,_,_,_,_,_,_,_)), Corpo),
+    Corpo = utente(_,_,_,_,X,_,_,_),
+    X == M.
+
+medicao_imprecisa(IdMed):-
+    clause(excecao(medicao(M, _,_,_,_,_,_)),_), nonvar(M), M == IdMed.
+
+utente_impreciso(IdUt):-
+    clause(excecao(utente(U, _, _, _, _, _, _, _ )), _), nonvar(U), U == IdUt.  
+utente_existe(IdUt):-
+    utente(IdUt, _, _, _, _, _, _, _),!.
+utente_existe(IdUt):-
+    utente_impreciso(IdUt),!.
+
+data_nao_posterior(date(A1, M1, D1), date(A2, M2, D2)) :-
+    A1 * 10000 + M1 * 100 + D1 =< A2 * 10000 + M2 * 100 + D2.
+
+data_nasc_utente(IdUt, DataNasc) :-
+    utente(IdUt, _, DataNasc, _, _, _, _, _), !.
+data_nasc_utente(IdUt, DataNasc) :-
+    clause(excecao(utente(U, _, DataNasc, _, _, _, _, _)), _), nonvar(U), U == IdUt, !.
+
+% verifica se algum dos campos (exceto Id) e um valor nulo/interdito
+campo_interdito(N, D, S, C, P, A, H):-
+    member(X, [N, D, S, C, P, A, H]),
+    nulo(X), !.
+
+inf_registado(M) :-
+    clause(excecao(classificacao(_,_,_,_,_)), Corpo),
+    Corpo = classificacao(_,_,_,X,_),
+    X == M.
+
+sup_registado(M) :-
+    clause(excecao(classificacao(_,_,_,_,_)), Corpo),
+    Corpo = classificacao(_,_,_,_,X),
+    X == M.
+
+% verifica se ja existe algum registo anterior para o mesmo Id com campo interdito
+utente_anterior_interdito(Id) :-
+    solucoes(utente(Id, N, D, S, C, P, A, H),
+    utente(Id, N, D, S, C, P, A, H), L),
+    comprimento(L,Total),
+    Total > 1,
+    member(utente(Id, N, D, S, C, P, A, H), L),
+    campo_interdito(N, D, S, C, P, A, H), !.
+
+comeca_com(V, Prefixo) :-
+    atom(V),
+    atom_chars(V, [Prefixo|_]).
+
+conflito_interdito([V0|_], [V|_]) :-
+    valor_interdito(V0),
+    V \== V0, !.
+
+conflito_interdito([_|T0], [_|T]) :-
+    conflito_interdito(T0, T).
+
+valor_incerto(V)   :- comeca_com(V, '&').
+valor_interdito(V) :- nonvar(V), ( nulo(V) ; comeca_com(V, '@') ).
+valor_nulo(V)      :- valor_incerto(V) ; valor_interdito(V).
+
+% Auxiliares reutilizáveis para nulos incertos ('&') e interditos ('@')
+lista_tem_incerto(Campos) :-
+    member(X, Campos),
+    valor_incerto(X).
+
+lista_tem_interdito(Campos) :-
+    member(X, Campos),
+    valor_interdito(X).
+
+% Substituição segura de um registo incerto pelo facto completo (com rollback real):
+substituir_incerto(FactoAnt, ExcsAnt, NovoFacto) :-
+    retractall(FactoAnt),
+    maplist(retractall, ExcsAnt),
+    ( evolucao(NovoFacto) ->
+        true
+    ;
+        assertz(FactoAnt),
+        maplist(assertz, ExcsAnt),
+        fail
+    ).
+
+substituir_utente_incerto(IdUt, NovoFacto) :-
+    NovoFacto = utente(IdUt, _, _, _, _, _, _, _),
+    Antigo = utente(IdUt, N, D, S, C, P, A, H),
+    Antigo,
+    Campos = [IdUt, N, D, S, C, P, A, H],
+    lista_tem_incerto(Campos),
+    \+ lista_tem_interdito(Campos),
+    solucoes(
+        excecao(utente(IdUt, N2, D2, S2, C2, P2, A2, H2)),
+        clause(excecao(utente(IdUt, N2, D2, S2, C2, P2, A2, H2)), _),
+        Excs
+    ),
+    substituir_incerto(Antigo, Excs, NovoFacto).
+
+substituir_medicao_incerto(IdMed, NovoFacto) :-
+    NovoFacto = medicao(IdMed, _, _, _, _, _, _),
+    Antiga = medicao(IdMed, D, U, I, T, G, H),
+    Antiga,
+    Campos = [IdMed, D, U, I, T, G, H],
+    lista_tem_incerto(Campos),
+    \+ lista_tem_interdito(Campos),
+    solucoes(
+        excecao(medicao(IdMed, D2, U2, I2, T2, G2, H2)),
+        clause(excecao(medicao(IdMed, D2, U2, I2, T2, G2, H2)), _),
+        Excs
+    ),
+    substituir_incerto(Antiga, Excs, NovoFacto).
 
 %% ===========================================================
 %% 7. CONTROLO GLICÉMICO (versão inicial)
 %% ===========================================================
 
-% Só classifica quando a glicemia é um valor conhecido
+% Encontra a classificação para um par (Tipo, Glicemia)
+classe_do_valor(Tipo,Glic,Classe) :-
+    classificacao(_, Classe, Tipo, Inf, Sup),
+    number(Inf),
+    number(Sup),
+    Glic >= Inf,
+    Glic < Sup.
+
+% Classificação para glicemia e tipo conhecidos
 classifica(IdMed, Classe) :-
     medicao(IdMed, _, _, _, Tipo, Glic, _),
+    nao(valor_nulo(Tipo)),
     number(Glic),
-    classificacao(_, Classe, Tipo, Inf, Sup),
-    number(Inf), number(Sup),
-    Glic >= Inf, Glic < Sup.
+    classe_do_valor(Tipo,Glic,Classe), !.
 
-%% ===========================================================
-%% TESTES RÁPIDOS (copiar para o terminal)
-%% ===========================================================
-%% ?- demo(utente(1,ana,date(1990,5,3),f,912000001,62,1.65,nao), R).   % verdadeiro
-%% ?- demo(utente(11,hugo,date(1980,3,3),m,912000011,80,1.75,nao), R). % falso
-%% ?- demo(utente(4,diogo,date(1975,11,23),m,912000099,90,1.75,irmao), R). % desconhecido
-%% ?- demo(utente(5,eva,date(1995,7,7),f,912000005,70,1.62,nao), R).   % desconhecido
-%% ?- demo(utente(5,eva,date(1995,7,7),f,912000005,70,1.90,nao), R).   % falso
-%% ?- demo(utente(99,zeca,date(1990,1,1),m,900000000,70,1.70,nao), R). % falso (mundo fechado)
-%% ?- classifica(10, C).    % diabetes (pós-prandial 210)
-%% ?- classifica(13, C).    % falha: glicemia imprecisa
-%% --- novos nulos ---
-%% ?- demo(utente(13,marta,date(1992,2,2),f,912000113,66,1.63,nao), R). % desconhecido
-%% ?- demo(utente(13,marta,date(1992,2,2),f,912000999,66,1.63,nao), R). % falso
-%% ?- demo(utente(15,olga,date(1985,4,25),f,912000015,64,1.66,irmao), R). % falso
-%% ?- demo(utente(15,olga,date(1985,4,25),f,912000015,64,1.66,mae), R).   % desconhecido
-%% ?- demo(medicao(27,date(2026,10,25),13,34,jejum,120,6.2), R).  % desconhecido
-%% ?- demo(medicao(27,date(2026,10,25),13,34,jejum,140,6.2), R).  % falso
-%% ?- demo(medicao(28,date(2026,11,18),14,56,pos_prandial,205,6.6), R). % desconhecido
-%% ?- demo(medicao(31,date(2026,11,2),12,45,jejum,133,6.1), R).   % desconhecido
-%% ?- classifica(31, C).    % falha: tipo da medição impreciso
-%% ?- classifica(30, C).    % diabetes (a HbA1c nula não interfere)
-%% ?- classifica(26, C).    % falha: glicemia incerta
-%% ?- classifica(32, C).    % prediabetes (a data nula não interfere)
+%Classificação para tipo ou glicemia nulos
+classifica(IdMed, desconhecido) :-
+    medicao(IdMed, _, _, _, Tipo, Glic, _),
+    (valor_nulo(Tipo); valor_nulo(Glic)), !.
+
+%Classificação para medições imprecisas
+classifica(IdMed, desconhecido) :-
+    nao(medicao(IdMed,_,_,_,_,_,_)),
+    clause(excecao(medicao(IdMed,_,_,_,_,_,_)),_), !.
