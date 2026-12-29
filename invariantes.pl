@@ -123,7 +123,8 @@ comprimento(L, 1), nao(medicao_imprecisa(IdMed))).
 
 % data coerente (valida, nao futura e nao anterior ao nascimento)
 
-+medicao(_, Data, IdUt, _, _, _, _) :: ( valor_nulo(Data) ; ( data_valida(Data), ( data_nasc_utente(IdUt, DataNasc), data_valida(DataNasc) -> data_nao_posterior(DataNasc, Data) ; true))).
++medicao(_, Data, IdUt, _, _, _, _) :: ( valor_nulo(Data) ; ( data_valida(Data), 
+( data_nasc_utente(IdUt, DataNasc), data_valida(DataNasc) -> data_nao_posterior(DataNasc, Data) ; true))).
 
 % conhecimento negativo e excecoes 
 % Nao negar algo que ja e verdadeiro ou possivel (excecao)
@@ -147,10 +148,12 @@ comprimento(L, 1), nao(medicao_imprecisa(IdMed))).
 % Invariantes de Remoção para Utentes
 
 % Só remove o utente se não houver medições a ele associadas (não deixar medições "orfãs")
--utente(ID,_,_,_,_,_,_,_) :: (solucoes(IDM,medicao(IDM,_,ID,_,_,_,_),S1),comprimento(S1,0),solucoes(IDM,excecao(medicao(IDM,_,ID,_,_,_,_)),S2),comprimento(S2,0)).
+-utente(ID,_,_,_,_,_,_,_) :: (solucoes(IDM,medicao(IDM,_,ID,_,_,_,_),S1),comprimento(S1,0),
+solucoes(IDM,excecao(medicao(IDM,_,ID,_,_,_,_)),S2),comprimento(S2,0)).
 
 % Só remove um utente caso nenhum dos seus campos seja interdito
--utente(ID,N,D,S,C,P,A,H) :: (nao(nulo(ID)),nao(nulo(N)),nao(nulo(D)),nao(nulo(S)),nao(nulo(C)),nao(nulo(P)),nao(nulo(A)),nao(nulo(H))).
+-utente(ID,N,D,S,C,P,A,H) :: (nao(nulo(ID)),nao(nulo(N)),nao(nulo(D)),nao(nulo(S)),
+nao(nulo(C)),nao(nulo(P)),nao(nulo(A)),nao(nulo(H))).
 
 % Só remove utentes que de facto existem
 -utente(ID,_,_,_,_,_,_,_) :: (utente(ID,_,_,_,_,_,_,_);excecao(utente(ID,_,_,_,_,_,_,_))).
@@ -161,40 +164,31 @@ comprimento(L, 1), nao(medicao_imprecisa(IdMed))).
 -medicao(IDM,_,_,_,_,_,_) :: (medicao(IDM,_,_,_,_,_,_);excecao(medicao(IDM,_,_,_,_,_,_))).
 
 % Só remove uma medição caso nenhum dos seus atributos seja interdito
--medicao(IDM,D,ID,I,T,GLI,HEMO) :: (nao(nulo(IDM)),nao(nulo(D)),nao(nulo(ID)),nao(nulo(I)),nao(nulo(T)),nao(nulo(GLI)),nao(nulo(HEMO))).
+-medicao(IDM,D,ID,I,T,GLI,HEMO) :: (nao(nulo(IDM)),nao(nulo(D)),nao(nulo(ID)),
+nao(nulo(I)),nao(nulo(T)),nao(nulo(GLI)),nao(nulo(HEMO))).
 
 % Invariantes de Remoção para Classificação Glicémica
 
 % Não deixar medições sem classificação possível
 -classificacao(IdCg, _, Tipo, Inf, Sup) ::
-    nao((
-        number(Inf), number(Sup),
+    nao((number(Inf), number(Sup),
         medicao(_, _, _, _, Tipo, Glic, _),
         number(Glic),
         Glic >= Inf, Glic < Sup,
-        \+ (
-            classificacao(Id2, _, Tipo, Inf2, Sup2),
+        \+ (classificacao(Id2, _, Tipo, Inf2, Sup2),
             Id2 \== IdCg,
             number(Inf2), number(Sup2),
-            Glic >= Inf2, Glic < Sup2
-        )
-    )).
+            Glic >= Inf2, Glic < Sup2))).
 
 % Manter a tabela completa (evita deixar um buraco no meio)
 % Se existirem outras regras numéricas do mesmo Tipo, só permite remover
 % se a faixa não estiver "ensanduichada" entre duas regras existentes.
 -classificacao(IdCg, _, Tipo, Inf, Sup) ::
-    ( \+ (number(Inf), number(Sup)) ->
-        true
-    ;
+    (\+ (number(Inf), number(Sup)) -> true;
         solucoes(I, (classificacao(Id, _, Tipo, I, _), Id \== IdCg, number(I)), Infs),
         solucoes(S, (classificacao(Id, _, Tipo, _, S), Id \== IdCg, number(S)), Sups),
-        ( (Infs == [], Sups == []) ->
-            true
-        ;
-            nao((member(Inf, Sups), member(Sup, Infs)))
-        )
-    ).
+        ( (Infs == [], Sups == []) -> true;
+            nao((member(Inf, Sups), member(Sup, Infs))))).
 
 % Invariantes de Remoção para Conhecimento Imperfeito
 

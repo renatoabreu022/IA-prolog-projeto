@@ -15,23 +15,25 @@
 :- discontiguous utente/8, medicao/7, classificacao/5.
 :- discontiguous excecao/1, nulo/1, '-'/1.
 
-%% -----------------------------------------------------------
-%% CONVENÇÕES
-%% utente(IdUt, Nome, DataNasc, Sexo, Contacto, Peso_kg, Altura_m, HistFam)
-%%   Sexo: f | m | o 
-%%   HistFam: nao | pai | mae | irmao | avo
-%% medicao(IdMed, Data, IdUt, Idade, Tipo, Glicemia_mgdL, HbA1c_%)
-%%   Tipo: jejum | pos_prandial
-%% classificacao(IdCg, Classificacao, Tipo, GlicInf, GlicSup)
-%%   Intervalo semiaberto: GlicInf =< Glicemia < GlicSup
-%% Marcadores de nulos:
-%%   '&<campo><id>' -> valor nulo INCERTO
-%%   '@<campo><id>' -> valor nulo INTERDITO
-%% -----------------------------------------------------------
 
-%% ===========================================================
-%% 1. UTENTES - conhecimento positivo (dados completos)
-%% ===========================================================
+% Convenções
+
+% utente(IdUt, Nome, DataNasc, Sexo, Contacto, Peso_kg, Altura_m, HistFam)
+% Sexo: f, m ou o
+% HistFam: nao, pai, mae, irmao ou avo
+
+% medicao(IdMed, Data, IdUt, Idade, Tipo, Glicemia_mgdL, HbA1c_%)
+% Tipo: jejum ou pos_prandial
+
+% classificacao(IdCg, Classificacao, Tipo, GlicInf, GlicSup)
+% Intervalo semiaberto: GlicInf =< Glicemia < GlicSup
+% Marcadores de nulos:
+% '&<campo><id>' -> valor nulo INCERTO
+% '@<campo><id>' -> valor nulo INTERDITO
+
+
+% Utentes - conhecimento positivo 
+
 utente(1,  ana,      date(1990,5,3),   f, 912000001, 62,  1.65, nao).
 utente(2,  bruno,    date(1982,9,14),  m, 912000002, 84,  1.80, pai).
 utente(3,  carla,    date(1965,2,10),  f, 912000003, 78,  1.62, mae).
@@ -39,51 +41,47 @@ utente(8,  helena,   date(1978,12,5),  f, 912000008, 71,  1.64, irmao).
 utente(9,  isabel,   date(1988,8,20),  f, 912000009, 58,  1.60, nao).
 utente(10, jorge,    date(1950,6,15),  m, 912000010, 97,  1.72, pai).
 
-%% ===========================================================
-%% 2. UTENTES - valores imperfeitos
-%% ===========================================================
 
-%% --- 2.1 INCERTO (&): existe um valor mas não se sabe qual ---
+% Utentes - valores imperfeitos
 
-% Utente 4 (diogo): contacto incerto
+% Incertos (&): existe um valor mas não se sabe qual 
+
+% Utente 4: contacto incerto
 utente(4, diogo, date(1975,11,23), m, '&c4', 90, 1.75, irmao).
 excecao(utente(Id,N,D,S,_,P,A,H)) :-
     utente(Id,N,D,S,'&c4',P,A,H).
 
-% Utente 7 (gabriela): peso incerto
+% Utente 7: peso incerto
 utente(7, gabriela, date(2001,4,18), f, 912000007, '&p7', 1.68, nao).
 excecao(utente(Id,N,D,S,C,_,A,H)) :-
     utente(Id,N,D,S,C,'&p7',A,H).
 
-% Medição 24 (isabel): glicemia incerta
+% Medição 24: glicemia incerta
 medicao(24, date(2026,11,15), 9, 38, jejum, '&g24', 5.2).
 excecao(medicao(Id,D,U,I,T,_,H)) :-
     medicao(Id,D,U,I,T,'&g24',H).
 
-%% --- 2.2 IMPRECISO: valor num intervalo / conjunto ---------
-%% (sem facto positivo, apenas exceções)
+% Imprecisos: valor num intervalo/conjunto
+% sem facto positivo, apenas exceções
 
-% Utente 5 (eva): altura entre 1.60 e 1.65 m
+% Utente 5: altura entre 1.60 e 1.65m
 excecao(utente(5, eva, date(1995,7,7), f, 912000005, 70, A, nao)) :-
     number(A), A >= 1.60, A =< 1.65.
 
-% Medição 13 (utente 5): glicemia em jejum entre 95 e 105
+% Medição 13: glicemia em jejum entre 95 e 105
 % (atravessa a fronteira normal/pré-diabetes nos 100)
 excecao(medicao(13, date(2026,10,20), 5, 31, jejum, G, 5.4)) :-
     number(G), G >= 95, G =< 105.
 
-%% --- 2.3 INTERDITO (@): valor desconhecido e que não pode vir
-%%        a ser conhecido (o utente recusa fornecê-lo) --------
+% Interdito (@): valor desconhecido e que nãom pode ser conhecido
 
-% Utente 6 (fabio): histórico familiar interdito
+% Utente 6: histórico familiar interdito
 utente(6, fabio, date(1958,1,30), m, 912000006, 102, 1.70, '@h6').
 excecao(utente(Id,N,D,S,C,P,A,_)) :-
     utente(Id,N,D,S,C,P,A,'@h6').
 nulo('@h6').
 
-%% ===========================================================
-%% 2.4 MAIS CONHECIMENTO IMPERFEITO
-%% ===========================================================
+
 
 %% ---------- UTENTES NOVOS (12 a 15) ----------
 
